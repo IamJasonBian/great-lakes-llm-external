@@ -1,0 +1,9 @@
+[Unit]
+Description=Archive A30 logs and metrics just after midnight for the day that ended
+
+[Timer]
+OnCalendar=*-*-* 00:05:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

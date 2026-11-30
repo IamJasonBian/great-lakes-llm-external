@@ -1,0 +1,8 @@
+[Unit]
+Description=Archive the day's llama-server log and GPU metrics to ~/llm/archive
+
+[Service]
+Type=oneshot
+ExecStart=%h/llm/archive-logs.sh
+StandardOutput=append:%h/llm/logs/archive.log
+StandardError=append:%h/llm/logs/archive.log

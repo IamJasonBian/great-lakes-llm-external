@@ -1,0 +1,15 @@
+[Unit]
+Description=llama-server: Inkling 2 Mini on the A30 (studio dispatcher backend)
+After=network-online.target
+
+[Service]
+# ~/llm/a30-node.env (optional) sets A30_HOST, A30_CTX, A30_SLOTS.
+EnvironmentFile=-%h/llm/a30-node.env
+ExecStart=%h/llm/serve-model.sh
+Restart=always
+RestartSec=5
+StandardOutput=append:%h/llm/logs/llama-server.log
+StandardError=append:%h/llm/logs/llama-server.log
+
+[Install]
+WantedBy=default.target

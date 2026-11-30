@@ -1,0 +1,15 @@
+[Unit]
+Description=Push A30 capacity samples to the metrics harness
+After=network-online.target
+
+[Service]
+# ~/llm/heartbeat.env (mode 600, not in git) sets HARNESS_URL, HARNESS_KEY and HEARTBEAT_HOST.
+EnvironmentFile=%h/llm/heartbeat.env
+ExecStart=/usr/bin/python3 %h/llm/heartbeat.py
+Restart=always
+RestartSec=15
+StandardOutput=append:%h/llm/logs/heartbeat.log
+StandardError=append:%h/llm/logs/heartbeat.log
+
+[Install]
+WantedBy=default.target

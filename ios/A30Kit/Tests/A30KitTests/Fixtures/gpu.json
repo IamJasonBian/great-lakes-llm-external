@@ -1,0 +1,74 @@
+{
+ "name": "NVIDIA A30",
+ "util": 0,
+ "mem_used": 17174,
+ "mem_total": 24576,
+ "temp": 83,
+ "mem_temp": 79,
+ "power": 51.32,
+ "power_limit": 165.0,
+ "clock": 930,
+ "clock_max": 1440,
+ "reasons_mask": 0,
+ "reasons": [
+  {
+   "name": "Idle",
+   "active": false
+  },
+  {
+   "name": "Applications Clocks Setting",
+   "active": false
+  },
+  {
+   "name": "SW Power Cap",
+   "active": false
+  },
+  {
+   "name": "HW Slowdown",
+   "active": false
+  },
+  {
+   "name": "HW Thermal Slowdown",
+   "active": false
+  },
+  {
+   "name": "HW Power Brake Slowdown",
+   "active": false
+  },
+  {
+   "name": "Sync Boost",
+   "active": false
+  },
+  {
+   "name": "SW Thermal Slowdown",
+   "active": false
+  },
+  {
+   "name": "Display Clock Setting",
+   "active": false
+  }
+ ],
+ "throttle": [],
+ "counters_s": {
+  "SW Power Capping": 0.0,
+  "Sync Boost": 0.0,
+  "SW Thermal Slowdown": 677.429152,
+  "HW Thermal Slowdown": 0.0,
+  "HW Power Braking": 0.0
+ },
+ "limits": {
+  "max_operating": 90,
+  "slowdown": 97,
+  "shutdown": 100,
+  "mem_max_operating": 95
+ },
+ "apps": [
+  {
+   "pid": 216602,
+   "name": "/home/user/llm/bin/llama-b12853/llama-server",
+   "mem": 17152
+  }
+ ],
+ "idle_since": null,
+ "fetched_at": 1796019090.1103854
+}

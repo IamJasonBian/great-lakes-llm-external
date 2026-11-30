@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "gbrain": {
+      "type": "http",
+      "url": "https://<dev-host>.<tailnet>.ts.net/mcp",
+      "headers": {"Authorization": "Bearer <gbrain access token>"}
+    }
+  }
+}

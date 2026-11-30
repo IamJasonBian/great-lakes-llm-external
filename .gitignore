@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+*.bak*
+*.log
+logs/
+.DS_Store
+# local env files (examples live in config/)
+*.env
+!config/*.env.example
+# Swift / Xcode
+.build/
+.swiftpm/
+xcuserdata/
+DerivedData/

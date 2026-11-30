@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "browser": {
+      "command": "<repo>/browser-mcp/.venv/bin/python",
+      "args": ["<repo>/browser-mcp/server.py"],
+      "env": {"BROWSER_PROFILE": "<data-dir>/browser-profiles/default", "BROWSER_GUARD": "search"}
+    }
+  }
+}

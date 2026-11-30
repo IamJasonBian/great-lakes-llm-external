@@ -1,0 +1,31 @@
+{
+ "reachable": true,
+ "health_code": 200,
+ "health": "ok",
+ "alias": "inkling-2-mini",
+ "model_path": "/home/user/llm/models/Inkling-2-Mini-UD-Q4_K_M.gguf",
+ "model_bytes": 16610544608,
+ "n_ctx": 32768,
+ "total_slots": 1,
+ "build": "b12853-57577675a",
+ "slots": [
+  {
+   "id": 0,
+   "busy": false,
+   "n_ctx": 32768
+  }
+ ],
+ "unit": {
+  "name": "a30-model.service",
+  "active": "active",
+  "sub": "running",
+  "result": "success",
+  "pid": 216602,
+  "since": 1796015089
+ },
+ "now": 1796019090,
+ "flags": "/home/user/llm/bin/llama-b12853/llama-server -m /home/user/llm/models/Inkling-2-Mini-UD-Q4_K_M.gguf --alias inkling-2-mini -ngl 99 -c 32768 --parallel 1 --jinja --host 100.64.0.10 --port 8090 --api-key-file /home/user/llm/a30.key",
+ "flags_source": "running process",
+ "log": "0.00.547.164 W load: special_eos_id is not in special_eog_ids - the tokenizer config may be incorrect\n0.01.900.695 I cmn          init: llama threadpool init, n_threads = 4\n0.02.131.192 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 32768, kv_unified = 'false'\n0.02.133.186 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)\n0.02.133.227 I srv  server_run_i: model loaded\n0.02.161.910 I srv  server_on_li: listening on http://100.64.0.10:8090",
+ "fetched_at": 1796019090.5371726
+}

@@ -1,0 +1,26 @@
+[Unit]
+Description=A30 Console: GPU, model and terminal page on the tailnet address
+After=network-online.target a30-terminal.service
+
+[Service]
+# Host-specific values live in ~/llm/console.env (see config/console.env.example):
+#   A30_CONSOLE_HOST    the tailnet IP to bind. The page includes a shell on this box: every tailnet device can open it.
+#   A30_CONSOLE_HOSTS   host:port names the page is opened under (tailnet IP, MagicDNS name, Funnel name).
+#   A30_CONSOLE_ORIGINS other pages allowed to call this server (e.g. the Funnel URL, a hosted static copy).
+# Public link: `sudo tailscale funnel --bg 9319` serves this box's Funnel URL from the loopback listener below.
+# The page, GPU and model data are open there; the terminal needs a sign-in with the password in
+# ~/llm/console-password (mode 600, at least 6 characters) and is off while that file is absent.
+EnvironmentFile=-%h/llm/console.env
+Environment=A30_CONSOLE_PUBLIC_PORT=9319
+Environment=A30_CONSOLE_PASSWORD_FILE=%h/llm/console-password
+Environment=A30_CONSOLE_OT=http://127.0.0.1:8000
+Environment=A30_CONSOLE_KEY_FILE=%h/llm/open-terminal.env
+Environment=A30_CONSOLE_HISTORY=%h/llm/logs/gpu-history.csv
+ExecStart=%h/.local/bin/uv run %h/llm/console/server.py
+Restart=always
+RestartSec=5
+StandardOutput=append:%h/llm/logs/console.log
+StandardError=append:%h/llm/logs/console.log
+
+[Install]
+WantedBy=default.target

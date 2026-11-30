@@ -1,0 +1,6 @@
+[Unit]
+Description=Start the A30 model again after a heat trip, once the GPU is cool
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/llm/model-resume.py

@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A30 Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/xterm/6.0.0/xterm.min.css">
+<style>
+/* Layout: four glass panels (Processes | GPU | Terminal | Model) floating over a soft colour field; three columns, then one, as the screen narrows. */
+:root {
+  --bg: #e8edf5; --fg: #11131a; --muted: #545a6a;
+  --blob-1: #86cdfc; --blob-2: #c4b2ff; --blob-3: #ffcfa3; --blob-4: #96ecca;
+  --glass: rgba(255,255,255,.5); --glass-2: rgba(255,255,255,.56); --glass-solid: #f5f7fb;
+  --edge: rgba(255,255,255,.78); --hi: rgba(255,255,255,.95); --edge-lo: rgba(17,19,26,.07);
+  --shadow: 0 1px 2px rgba(16,24,40,.05), 0 14px 36px rgba(16,24,40,.10);
+  --line: rgba(17,19,26,.09); --track: rgba(120,120,128,.16);
+  --accent: #0864d6;
+  --ok: #1d7a37; --warn: #a94f00; --crit: #cc1229;
+  --ok-bg: rgba(52,199,89,.17); --warn-bg: rgba(255,149,0,.2); --crit-bg: rgba(255,59,48,.15); --neutral-bg: rgba(120,120,128,.14);
+  --code-bg: rgba(248,250,252,.9); --term-bg: #0d1016; --term-fg: #e3e7ee;
+  --seg-on: #ffffff; --nodata: rgba(120,120,128,.11); --on-accent: #ffffff;
+  --f-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", "Segoe UI", system-ui, sans-serif;
+  --f-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --s-1: 11px; --s-0: 12.5px; --s1: 14px; --s2: 17px;
+  --r-panel: 26px; --r-tile: 18px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #06080d; --fg: #f2f4f8; --muted: #a3a9b8;
+  --blob-1: #0c4878; --blob-2: #3a2879; --blob-3: #5e3313; --blob-4: #0d5644;
+  --glass: rgba(28,31,42,.5); --glass-2: rgba(255,255,255,.06); --glass-solid: #171a23;
+  --edge: rgba(255,255,255,.14); --hi: rgba(255,255,255,.24); --edge-lo: rgba(0,0,0,.45);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 18px 44px rgba(0,0,0,.45);
+  --line: rgba(255,255,255,.09); --track: rgba(118,118,128,.26);
+  --accent: #5aaaff;
+  --ok: #34d35c; --warn: #ffa31a; --crit: #ff6b62;
+  --ok-bg: rgba(48,209,88,.18); --warn-bg: rgba(255,159,10,.2); --crit-bg: rgba(255,69,58,.2); --neutral-bg: rgba(118,118,128,.22);
+  --code-bg: rgba(8,10,15,.72); --term-bg: #0a0c11; --term-fg: #e3e7ee;
+  --seg-on: rgba(120,120,128,.55); --nodata: rgba(118,118,128,.14); --on-accent: #04101f;
+  color-scheme: dark;
+} }
+:root[data-theme="dark"] {
+  --bg: #06080d; --fg: #f2f4f8; --muted: #a3a9b8;
+  --blob-1: #0c4878; --blob-2: #3a2879; --blob-3: #5e3313; --blob-4: #0d5644;
+  --glass: rgba(28,31,42,.5); --glass-2: rgba(255,255,255,.06); --glass-solid: #171a23;
+  --edge: rgba(255,255,255,.14); --hi: rgba(255,255,255,.24); --edge-lo: rgba(0,0,0,.45);
+  --shadow: 0 1px 2px rgba(0,0,0,.3), 0 18px 44px rgba(0,0,0,.45);
+  --line: rgba(255,255,255,.09); --track: rgba(118,118,128,.26);
+  --accent: #5aaaff;
+  --ok: #34d35c; --warn: #ffa31a; --crit: #ff6b62;
+  --ok-bg: rgba(48,209,88,.18); --warn-bg: rgba(255,159,10,.2); --crit-bg: rgba(255,69,58,.2); --neutral-bg: rgba(118,118,128,.22);
+  --code-bg: rgba(8,10,15,.72); --term-bg: #0a0c11; --term-fg: #e3e7ee;
+  --seg-on: rgba(120,120,128,.55); --nodata: rgba(118,118,128,.14); --on-accent: #04101f;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg); font: 400 var(--s1)/1.4 var(--f-ui);
+  -webkit-font-smoothing: antialiased;
+  display: flex; flex-direction: column;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 16px;
+}
+/* The colour field the glass refracts. Fixed so it stays put while panels scroll. */
+.backdrop {
+  position: fixed; inset: 0; z-index: -1; pointer-events: none; background:
+    radial-gradient(38% 46% at 12% 18%, var(--blob-1), transparent 70%),
+    radial-gradient(34% 42% at 88% 14%, var(--blob-2), transparent 70%),
+    radial-gradient(40% 46% at 78% 92%, var(--blob-3), transparent 70%),
+    radial-gradient(36% 40% at 22% 88%, var(--blob-4), transparent 70%),
+    var(--bg);
+}
+.mono { font-family: var(--f-mono); }
+.num { font-variant-numeric: tabular-nums; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding-block: 14px 12px; }
+header h1 { margin: 0; font: 700 22px/1.1 var(--f-ui); letter-spacing: -.02em; }
+header .host { color: var(--muted); font: 500 var(--s-0)/1 var(--f-ui); }
+header .host b { color: var(--fg); font-weight: 600; }
+main {
+  flex: 1; min-height: 0; display: grid; gap: 14px;
+  grid-template-columns: 180px minmax(360px, 420px) minmax(0, 1fr) minmax(300px, 370px);
+  grid-template-areas: "side gpu term model";
+}
+.glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(30px) saturate(180%); backdrop-filter: blur(30px) saturate(180%);
+  border: 1px solid var(--edge);
+  box-shadow: inset 0 1px 0 var(--hi), inset 0 -1px 0 var(--edge-lo), var(--shadow);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) { .glass { background: var(--glass-solid); } }
+@media (prefers-reduced-transparency: reduce) {
+  .glass { background: var(--glass-solid); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .tile, pre { background: var(--glass-solid) !important; }
+  .backdrop { display: none; }
+}
+.panel { border-radius: var(--r-panel); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+#gpu { grid-area: gpu; } #term { grid-area: term; } #model { grid-area: model; }
+.ph { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 12px 16px 10px; }
+.ph h2 { margin: 0 4px 0 0; font: 700 var(--s2)/1 var(--f-ui); letter-spacing: -.01em; }
+.live { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font: 500 var(--s-1)/1 var(--f-ui); font-variant-numeric: tabular-nums; }
+.ph .live { margin-left: auto; }
+.live svg { width: 8px; height: 8px; color: var(--ok); }
+.live.stale { color: var(--warn); } .live.stale svg { color: var(--warn); }
+.sub .live { margin-left: 8px; text-transform: none; letter-spacing: 0; }
+.pb { padding: 2px 14px 16px; overflow: auto; display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.stack > * { min-width: 0; }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px 4px 8px; border-radius: 999px;
+  font: 600 var(--s-0)/1.2 var(--f-ui); background: var(--neutral-bg); color: var(--muted);
+  box-shadow: inset 0 1px 0 var(--hi);
+}
+.pill svg { width: 11px; height: 11px; flex: none; overflow: visible; }
+.pill .spin { transform-origin: 6px 6px; animation: spin 1s linear infinite; }
+.pill .pulse { animation: pulse 1.6s ease-in-out infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 50% { opacity: .35; } }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.warn { background: var(--warn-bg); color: var(--warn); }
+.pill.crit { background: var(--crit-bg); color: var(--crit); }
+.err { border-radius: 14px; background: var(--crit-bg); color: var(--fg); padding: 10px 12px; font-size: var(--s-0); }
+.err b { color: var(--crit); display: block; font-weight: 600; margin-bottom: 2px; }
+.err.note { background: var(--neutral-bg); }
+.err.note b { color: var(--fg); }
+.stale { opacity: .45; }
+
+.cap { margin: 0; font: 500 var(--s-0)/1.2 var(--f-ui); font-variant-numeric: tabular-nums; color: var(--muted); }
+.now { border-radius: 14px; padding: 10px 12px; display: grid; gap: 2px; background: var(--neutral-bg); }
+.now .t { font: 600 var(--s1)/1.25 var(--f-ui); }
+.now .d { font-size: var(--s-0); color: var(--muted); }
+.now.crit { background: var(--crit-bg); } .now.crit .t { color: var(--crit); }
+.now.warn { background: var(--warn-bg); } .now.warn .t { color: var(--warn); }
+.now.ok { background: var(--ok-bg); } .now.ok .t { color: var(--ok); }
+
+/* Readings: two large tiles (clock, core temp) over three smaller ones (power, VRAM, util). */
+.metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.tile {
+  grid-column: span 2; min-width: 0; border-radius: var(--r-tile); padding: 10px 11px 11px;
+  background: var(--glass-2); box-shadow: inset 0 1px 0 var(--hi), inset 0 0 0 1px var(--line);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.tile.big { grid-column: span 3; }
+.tile .lbl { font: 600 var(--s-1)/1.2 var(--f-ui); color: var(--muted); }
+.tile .val { font: 600 28px/1 var(--f-ui); letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tile.big .val { font-size: 44px; letter-spacing: -.035em; }
+.tile .val small { font-size: 13px; font-weight: 500; color: var(--muted); letter-spacing: 0; margin-left: 3px; }
+.tile .lim { font: 500 var(--s-1)/1.3 var(--f-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.tile.crit { background: var(--crit-bg); } .tile.crit .val, .tile.crit .lbl { color: var(--crit); }
+.tile.warn { background: var(--warn-bg); } .tile.warn .val { color: var(--warn); }
+.bar { position: relative; height: 6px; margin-top: 4px; background: var(--track); border-radius: 999px; }
+.bar > i { position: absolute; inset: 0 auto 0 0; border-radius: 999px; background: var(--accent); width: 0; transition: width .4s; }
+.bar.crit > i { background: var(--crit); } .bar.warn > i { background: var(--warn); }
+.bar .tick { position: absolute; top: -3px; bottom: -3px; width: 2px; border-radius: 1px; background: var(--fg); opacity: .5; }
+
+.hist-note { margin: 0; font: 500 var(--s-1)/1.35 var(--f-ui); color: var(--muted); font-variant-numeric: tabular-nums; }
+.hist-note.bad { color: var(--crit); }
+
+/* Glass look for the history.js module (its own sheet is scoped under .a30-history and loads after this one). */
+#gpu .a30-history .a30h-seg { border-radius: 999px; }
+#gpu .a30-history .a30h-seg button { border-radius: 999px; padding: 6px 12px; min-width: 44px; }
+#gpu .a30-history .a30h-chart { margin: 0 0 8px; border-radius: 14px; padding: 8px 10px 4px; background: var(--glass-2); box-shadow: inset 0 0 0 1px var(--line); }
+@media (prefers-reduced-transparency: reduce) { #gpu .a30-history .a30h-chart { background: var(--glass-solid); } }
+.sub { font: 600 var(--s-0)/1.2 var(--f-ui); color: var(--muted); margin: 0 0 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chip { font: 500 var(--s-1)/1 var(--f-ui); padding: 5px 9px; border-radius: 999px; background: var(--neutral-bg); color: var(--muted); font-variant-numeric: tabular-nums; }
+.chip.act { color: var(--fg); font-weight: 700; }
+.chip.on { color: var(--crit); background: var(--crit-bg); font-weight: 700; }
+.chip.busy { color: var(--warn); background: var(--warn-bg); font-weight: 700; }
+.chip.idle { color: var(--ok); background: var(--ok-bg); }
+table { width: 100%; border-collapse: collapse; font: 400 var(--s-0)/1.3 var(--f-mono); font-variant-numeric: tabular-nums; }
+th { text-align: left; font: 600 var(--s-1)/1 var(--f-ui); color: var(--muted); padding: 0 6px 4px 0; }
+td { padding: 4px 6px 4px 0; border-top: 1px solid var(--line); word-break: break-all; }
+td.r, th.r { text-align: right; }
+td:first-child, td.r { word-break: normal; white-space: nowrap; }
+.empty { color: var(--muted); font-size: var(--s-0); }
+#side { grid-area: side; }
+#apps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+#apps li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 12px; background: var(--neutral-bg); min-width: 0; }
+#apps .n { font: 600 var(--s-0)/1.25 var(--f-ui); overflow-wrap: anywhere; }
+#apps .m { font: 400 var(--s-1)/1.3 var(--f-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+
+dl { margin: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; font-size: var(--s-0); }
+dt { color: var(--muted); font: 600 var(--s-1)/1.6 var(--f-ui); }
+dd { margin: 0; font-family: var(--f-mono); overflow-wrap: anywhere; }
+pre {
+  margin: 0; padding: 10px; background: var(--code-bg); border-radius: 12px; box-shadow: inset 0 0 0 1px var(--line);
+  font: 400 10.5px/1.45 "JetBrains Mono", var(--f-mono); overflow: auto; white-space: pre; color: var(--fg);
+}
+pre.flags { white-space: pre-wrap; overflow-wrap: anywhere; }
+pre.log { max-height: 280px; }
+
+button.cta {
+  margin-left: auto; font: 600 var(--s-0)/1 var(--f-ui); padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  border: 0; background: var(--accent); color: var(--on-accent);
+}
+button.cta:hover { filter: brightness(1.08); }
+#term .ph .hint, #term-end { color: var(--muted); font: 500 var(--s-1)/1.2 var(--f-ui); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#xt { flex: 1; min-height: 0; background: var(--term-bg); margin: 0 8px 8px; padding: 8px 0 0 10px; border-radius: 18px; overflow: hidden; }
+
+@media (max-width: 1180px) {
+  main { grid-template-columns: 160px minmax(340px, 400px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: "side gpu term" "side model term"; }
+  html, body { height: auto; }
+  main { min-height: calc(100vh - 70px); }
+  #term { min-height: 560px; }
+}
+@media (max-width: 800px) {
+  main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "gpu" "side" "term" "model"; }
+  #term { min-height: 0; height: 62vh; }
+  #term .ph .hint { display: none; }
+  .pb { overflow: visible; }
+}
+@media (max-width: 380px) { .tile.big .val { font-size: 38px; } .tile .val { font-size: 24px; } }
+@media (prefers-reduced-motion: reduce) { .bar > i { transition: none; } .pill .spin, .pill .pulse { animation: none; } }
+</style>
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+<header>
+  <h1>A30 Console</h1>
+  <span class="host"><b id="hdr-host">GPU node</b> · <span id="hdr-gpu">NVIDIA A30</span></span>
+</header>
+<main>
+  <aside class="panel glass" id="side" aria-labelledby="side-h">
+    <div class="ph"><h2 id="side-h">Processes</h2></div>
+    <div class="pb"><ul id="apps"></ul><p class="empty" id="apps-none">--</p></div>
+  </aside>
+  <section class="panel glass" id="gpu" aria-labelledby="gpu-h">
+    <div class="ph"><h2 id="gpu-h">GPU</h2><span class="pill" id="gpu-pill">Loading</span><span class="live" id="gpu-live"></span></div>
+    <div class="pb">
+      <div class="err" id="gpu-err" hidden></div>
+      <div id="gpu-body">
+        <div class="stack">
+          <p class="cap" id="gpu-cap">-- processes · -- GiB</p>
+          <div class="metrics">
+            <div class="tile big" id="t-clk"><span class="lbl">Clock</span><span class="val" id="clk">--<small>MHz</small></span><span class="lim" id="clk-s">-- % of -- MHz max</span><div class="bar" id="clk-bar"><i></i></div></div>
+            <div class="tile big" id="t-tmp"><span class="lbl">Core temp</span><span class="val" id="tmp">--<small>°C</small></span><span class="lim" id="tmp-s">mem --</span><div class="bar" id="tmp-bar"><i></i></div></div>
+            <div class="tile" id="t-pwr"><span class="lbl">Power</span><span class="val" id="pwr">--<small>W</small></span><span class="lim" id="pwr-s">of -- W</span><div class="bar" id="pwr-bar"><i></i></div></div>
+            <div class="tile" id="t-mem"><span class="lbl">VRAM</span><span class="val" id="mem">--<small>GiB</small></span><span class="lim" id="mem-s">of -- GiB</span><div class="bar" id="mem-bar"><i></i></div></div>
+            <div class="tile" id="t-utl"><span class="lbl">Util</span><span class="val" id="utl">--<small>%</small></span><span class="lim" id="utl-s">--</span><div class="bar" id="utl-bar"><i></i></div></div>
+          </div>
+          <p class="hist-note" id="tmp-ticks"></p>
+          <div id="history"></div>
+          <div id="reasons-wrap" hidden><p class="sub">Clock event reasons</p><div class="chips" id="reasons"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel glass" id="term" aria-labelledby="term-h">
+    <div class="ph"><h2 id="term-h">Terminal</h2><span class="pill" id="term-pill">Connecting</span><span class="hint">nvitop, htop, journalctl --user</span><span id="term-end" hidden></span><button id="reconnect" class="cta" type="button" hidden>Reconnect</button></div>
+    <div id="xt"></div>
+  </section>
+
+  <section class="panel glass" id="model" aria-labelledby="model-h">
+    <div class="ph"><h2 id="model-h">Model</h2><span class="pill" id="mdl-pill">Loading</span><span class="live" id="mdl-live"></span></div>
+    <div class="pb">
+      <div class="err" id="mdl-err" hidden></div>
+      <div id="mdl-body" class="stack">
+        <p class="cap" id="mdl-cap" hidden></p>
+        <div class="now" id="mdl-now" hidden><span class="t" id="mdl-now-t"></span><span class="d" id="mdl-now-d"></span></div>
+        <dl>
+          <dt>Alias</dt><dd id="m-alias">--</dd>
+          <dt>File</dt><dd id="m-file">--</dd>
+          <dt>Context</dt><dd id="m-ctx">--</dd>
+          <dt>Build</dt><dd id="m-build">--</dd>
+          <dt>Unit</dt><dd id="m-unit">--</dd>
+          <dt>Endpoint</dt><dd>port 8090, tailnet only</dd>
+        </dl>
+        <div><p class="sub">Slots</p><div class="chips" id="m-slots"><span class="empty">--</span></div></div>
+        <div><p class="sub" id="m-flags-h">Serve flags</p><pre class="flags" id="m-flags">--</pre></div>
+        <div><p class="sub">llama-server.log (tail)<span class="live" id="m-tail" hidden></span></p><pre class="log" id="m-log">--</pre></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xterm/6.0.0/xterm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@xterm/addon-fit@0.11.0/lib/addon-fit.js"></script>
+<script src="history.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const last = { gpu: 0, model: 0 };
+const POLL = { gpu: 2500, model: 5000 };
+
+// Served by server.py: same origin. A static copy hosted elsewhere names its server with ?api=<url>
+// or <meta name="console-api" content="http://127.0.0.1:9310"> (that origin must be in A30_CONSOLE_ORIGINS).
+const API = (new URLSearchParams(location.search).get("api")
+  || document.querySelector('meta[name="console-api"]')?.content || "").replace(/\/$/, "");
+const LOCAL = API === "";
+$("hdr-host").textContent = LOCAL ? location.hostname : new URL(API).host;
+async function getJSON(url) {
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const r = await fetch(API + url, { signal: ctl.signal, cache: "no-store" });
+    const body = await r.json().catch(() => ({ error: `HTTP ${r.status} from the console server.` }));
+    if (!r.ok || body.error) throw new Error(body.error || `HTTP ${r.status}`);
+    return body;
+  } catch (e) {
+    throw new Error(e.name === "AbortError" ? "The console server did not answer in 20 s." :
+      e instanceof TypeError ? "The console server at 127.0.0.1:9310 is not running. Start it with ./run.sh." : e.message);
+  } finally { clearTimeout(t); }
+}
+// One glyph per state so the pill reads without colour.
+const ICON = {
+  live: '<circle cx="6" cy="6" r="3.5" fill="currentColor"/>',
+  work: '<circle class="pulse" cx="6" cy="6" r="3.5" fill="currentColor"/><circle cx="6" cy="6" r="5.25" fill="none" stroke="currentColor" stroke-width="1"/>',
+  idle: '<circle cx="6" cy="6" r="3.75" fill="none" stroke="currentColor" stroke-width="1.6"/>',
+  stopped: '<rect x="2.75" y="2.5" width="2.2" height="7" rx=".5" fill="currentColor"/><rect x="7.05" y="2.5" width="2.2" height="7" rx=".5" fill="currentColor"/>',
+  down: '<path d="M2.75 2.75l6.5 6.5M9.25 2.75l-6.5 6.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/>',
+  hot: '<path d="M6 1.5 10.8 10H1.2z" fill="currentColor"/>',
+  throttle: '<path d="M2.5 2.5 6 6l3.5-3.5M2.5 6.25 6 9.75l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+  off: '<circle cx="6" cy="6" r="3.75" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M1.5 10.5 10.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+  spin: '<circle cx="6" cy="6" r="4" fill="none" stroke="currentColor" stroke-opacity=".3" stroke-width="1.6"/><path class="spin" d="M6 2a4 4 0 0 1 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>',
+};
+const svg = icon => `<svg viewBox="0 0 12 12" aria-hidden="true">${ICON[icon]}</svg>`;
+function pill(el, cls, text, icon) {
+  el.className = "pill" + (cls ? " " + cls : "");
+  el.innerHTML = svg(icon); el.append(text);
+}
+function bar(id, frac, cls) {
+  const b = $(id); b.className = "bar" + (cls ? " " + cls : "");
+  b.firstElementChild.style.width = Math.max(0, Math.min(1, frac || 0)) * 100 + "%";
+}
+function reading(id, value, unit) { const e = $(id); e.textContent = value; const s = document.createElement("small"); s.textContent = unit; e.append(s); }
+function showErr(prefix, msg, title, calm) {
+  const e = $(prefix + "-err"); e.hidden = !msg; e.className = "err" + (calm ? " note" : "");
+  if (msg) { e.innerHTML = ""; const b = document.createElement("b"); b.textContent = title || (prefix === "gpu" ? "GPU data unavailable" : "Model data unavailable"); e.append(b, msg); }
+  $(prefix + "-body").classList.toggle("stale", !!msg && !calm);
+}
+function fmtDur(s) {
+  s = Math.round(s); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m ${s % 60}s` : `${s}s`;
+}
+// Short duration for pills and sentences: 42m, 2h 5m, 3d 4h.
+function fmtShort(s) {
+  s = Math.max(0, Math.round(s)); const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600), m = Math.floor(s % 3600 / 60);
+  return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : m ? `${m}m` : `${s}s`;
+}
+const hhmm = t => new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// Live = the last sample is within about two poll intervals; otherwise say how old it is.
+const fresh = k => last[k] && Date.now() - last[k] <= 2 * POLL[k] + 1000;
+function liveMark(el, on, label) {
+  el.className = "live" + (on ? "" : " stale");
+  el.innerHTML = svg(on ? "live" : "idle"); el.append(label);
+}
+let tailFollowing = false;
+function tickLive() {
+  for (const [k, id] of [["gpu", "gpu-live"], ["model", "mdl-live"]]) {
+    if (!last[k]) { $(id).textContent = ""; continue; }
+    liveMark($(id), fresh(k), fresh(k) ? "Live" : `Stale ${fmtShort((Date.now() - last[k]) / 1000)}`);
+  }
+  const t = $("m-tail"), on = tailFollowing && fresh("model");
+  t.hidden = !on; if (on) liveMark(t, true, "Live tail");
+}
+
+let lastGpu = null;
+function renderGpu(d) {
+  lastGpu = d;
+  $("hdr-gpu").textContent = `${d.name} · ${(d.mem_total / 1024).toFixed(0)} GB`;
+  const L = d.limits, clkFrac = d.clock / d.clock_max, hot = d.temp >= (L.max_operating || 90);
+  const thr = d.throttle;
+  const n = d.apps.length, gib = v => (v / 1024).toFixed(1);
+  $("gpu-cap").textContent = `${n} process${n === 1 ? "" : "es"} · ${gib(d.mem_used)} / ${(d.mem_total / 1024).toFixed(0)} GiB`;
+  const [cls, icon, label] = thr.length ? ["crit", "throttle", "Throttling"]
+    : hot ? ["warn", "hot", "Hot"]
+    : d.util > 0 ? ["ok", "work", `Busy ${d.util}%`]
+    : n ? ["ok", "live", "Loaded"]
+    : ["", "idle", d.idle_since ? `Idle ${fmtShort(d.fetched_at - d.idle_since)}` : "Idle"];
+  pill($("gpu-pill"), cls, label, icon);
+
+  reading("clk", d.clock, "MHz");
+  $("clk-s").textContent = `${Math.round(clkFrac * 100)}% of ${d.clock_max} MHz max` + (thr.length ? ` · ${thr.join(" + ")}` : "");
+  $("t-clk").className = "tile big" + (thr.length ? " crit" : "");
+  bar("clk-bar", clkFrac, thr.length ? "crit" : "");
+  const near = d.temp >= (L.max_operating || 90) - 8;
+  reading("tmp", d.temp, "°C");
+  $("tmp-s").textContent = `mem ${d.mem_temp ?? "--"} / ${L.mem_max_operating ?? "--"} °C · max op ${L.max_operating ?? "--"}`;
+  $("t-tmp").className = "tile big" + (hot ? " crit" : near ? " warn" : "");
+  const tmax = L.shutdown || 100;
+  bar("tmp-bar", d.temp / tmax, hot ? "crit" : near ? "warn" : "");
+  const tb = $("tmp-bar"); tb.querySelectorAll(".tick").forEach(t => t.remove());
+  [L.max_operating, L.slowdown, L.shutdown].forEach(v => {
+    if (v == null) return;
+    const t = document.createElement("span"); t.className = "tick"; t.style.left = `calc(${v / tmax * 100}% - 1px)`; tb.append(t);
+  });
+  const headroom = L.max_operating - d.temp;
+  $("tmp-ticks").textContent = `Temp bar ticks: ${L.max_operating} max op · ${L.slowdown} slowdown · ${L.shutdown} shutdown °C. ` +
+    (headroom > 0 ? `${headroom} °C headroom.` : headroom === 0 ? "At max op." : `${-headroom} °C over max op.`);
+  reading("pwr", d.power.toFixed(0), "W"); $("pwr-s").textContent = `of ${d.power_limit.toFixed(0)} W cap`;
+  bar("pwr-bar", d.power / d.power_limit);
+  reading("mem", gib(d.mem_used), "GiB"); $("mem-s").textContent = `of ${(d.mem_total / 1024).toFixed(0)} GiB`;
+  bar("mem-bar", d.mem_used / d.mem_total);
+  reading("utl", d.util, "%"); $("utl-s").textContent = `${n} process${n === 1 ? "" : "es"}`;
+  bar("utl-bar", d.util / 100);
+
+  const rs = $("reasons"); rs.innerHTML = "";
+  for (const r of d.reasons.filter(r => r.active)) {
+    const c = document.createElement("span"); c.className = "chip " + (r.name === "Idle" ? "act" : "on");
+    const secs = d.counters_s[r.name] ?? d.counters_s[r.name.replace("Cap", "Capping")];
+    c.textContent = r.name + (secs ? ` · ${fmtDur(secs)}` : "");
+    c.title = secs ? `${r.name}: ${secs.toFixed(0)} s total since driver load` : r.name;
+    rs.append(c);
+  }
+  $("reasons-wrap").hidden = !rs.childElementCount;
+  const ap = $("apps"); ap.innerHTML = "";
+  for (const a of d.apps) {
+    const li = document.createElement("li"), nm = document.createElement("span"), meta = document.createElement("span");
+    nm.className = "n"; nm.textContent = a.name.split("/").pop(); nm.title = a.name;
+    meta.className = "m"; meta.textContent = `pid ${a.pid} · ${a.mem} MiB`;
+    li.append(nm, meta); ap.append(li);
+  }
+  $("apps-none").hidden = d.apps.length > 0; $("apps-none").textContent = "None on the GPU.";
+}
+
+function renderModel(d) {
+  const u = d.unit, mp = $("mdl-pill");
+  const when = u.since ? ` since ${new Date(u.since * 1000).toLocaleString()}` : "";
+  const ago = u.since && d.now ? fmtShort(d.now - u.since) : "";
+  const total = d.total_slots || d.slots.length, busy = d.slots.filter(s => s.busy).length;
+  const fallback = " Fields below fall back to the unit, the serve script and the log.";
+  if (d.health === "ok") {
+    if (busy) pill(mp, "ok", "Generating", "work"); else pill(mp, "ok", "Healthy", "live");
+  } else if (d.reachable) {
+    if (d.health_code === 503) pill(mp, "warn", "Loading", "spin");
+    else pill(mp, "warn", d.health ? `Health: ${d.health}` : `HTTP ${d.health_code}`, "hot");
+  } else if (u.active === "activating" || u.active === "reloading") pill(mp, "warn", "Starting", "spin");
+  else if (u.active === "deactivating") pill(mp, "", "Stopping", "spin");
+  else if (u.active === "inactive" && u.result === "success") pill(mp, "", ago ? `Stopped ${ago}` : "Stopped", "stopped");
+  else pill(mp, "crit", u.active === "active" ? "Not answering" : u.active === "failed" ? "Failed" : "Down", "down");
+  if (d.reachable) showErr("mdl", "");
+  else if (u.active === "inactive" && u.result === "success")
+    showErr("mdl", `${ago ? `Stopped ${ago} ago.` : "Stopped."} Last exit clean. Unit a30-model.service is ${u.active}/${u.sub}${when}.${fallback}`, "Model is stopped", true);
+  else if (/^(activating|reloading|deactivating)$/.test(u.active))
+    showErr("mdl", `Unit a30-model.service is ${u.active}/${u.sub}${when}. llama-server is not answering on port 8090 yet.${fallback}`, u.active === "deactivating" ? "Model is stopping" : "Model is starting", true);
+  else {
+    const res = u.result && u.result !== "success" ? `, last result ${u.result}` : "";
+    showErr("mdl", `llama-server on port 8090 did not answer. Unit a30-model.service is ${u.active}/${u.sub}${res}${when}.${fallback}`, "Model is down");
+    $("mdl-body").classList.remove("stale");
+  }
+  const up = d.health === "ok";
+  $("mdl-cap").hidden = $("mdl-now").hidden = !up;
+  if (up) {
+    $("mdl-cap").textContent = `${busy} of ${total} slot${total === 1 ? "" : "s"} busy`;
+    $("mdl-now").className = "now ok";
+    $("mdl-now-t").textContent = busy ? `Generating on ${busy} slot${busy === 1 ? "" : "s"}.` : "Ready. No requests in progress.";
+    $("mdl-now-d").textContent = u.active === "active" && ago ? `Up ${ago} as pid ${u.pid}.` : "";
+  }
+  $("m-alias").textContent = d.alias || "inkling-2-mini (per serve script)";
+  const gb = d.model_bytes ? ` · ${(d.model_bytes / 1e9).toFixed(2)} GB` : "";
+  $("m-file").textContent = (d.model_path || "--").replace(/^\/(home|Users)\/[^/]+/, "~") + gb;
+  $("m-ctx").textContent = d.n_ctx ? `${d.n_ctx.toLocaleString()} tokens` + (d.total_slots ? ` · ${d.total_slots} slot${d.total_slots > 1 ? "s" : ""}` : "") : "--";
+  $("m-build").textContent = d.build || "--";
+  let ut = `${u.name}: ${u.active || "?"} (${u.sub || "?"})`;
+  if (u.active === "active" && u.since && d.now) ut += ` · up ${fmtDur(d.now - u.since)} · pid ${u.pid}`;
+  else if (u.since && d.now) ut += ` · stopped ${fmtDur(d.now - u.since)} ago, result ${u.result}`;
+  else if (u.result) ut += ` · last result ${u.result}`;
+  $("m-unit").textContent = ut;
+  const sl = $("m-slots"); sl.innerHTML = "";
+  if (!d.slots.length) { const s = document.createElement("span"); s.className = "empty"; s.textContent = d.reachable ? "No slots reported." : `Unavailable while the server is ${u.active === "inactive" && u.result === "success" ? "stopped" : "down"}.`; sl.append(s); }
+  for (const s of d.slots) { const c = document.createElement("span"); c.className = "chip " + (s.busy ? "busy" : "idle"); c.textContent = `slot ${s.id} · ${s.busy ? "busy" : "idle"}`; sl.append(c); }
+  $("m-flags-h").textContent = `Serve flags · from ${d.flags_source}`;
+  $("m-flags").textContent = d.flags || "--";
+  const lg = $("m-log"), atEnd = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 4;
+  lg.textContent = d.log || "(empty)";
+  if (atEnd) lg.scrollTop = lg.scrollHeight;
+  tailFollowing = atEnd && u.active === "active" && d.reachable;
+  tickLive();
+}
+
+async function pollGpu() {
+  try { const d = await getJSON("/api/gpu"); last.gpu = Date.now(); renderGpu(d); showErr("gpu", ""); }
+  catch (e) { showErr("gpu", e.message); pill($("gpu-pill"), "crit", "Unreachable", "down"); }
+  tickLive(); setTimeout(pollGpu, POLL.gpu);
+}
+async function pollModel() {
+  try { const d = await getJSON("/api/model"); last.model = Date.now(); renderModel(d); }
+  catch (e) { showErr("mdl", e.message); pill($("mdl-pill"), "crit", "Unreachable", "down"); }
+  tickLive(); setTimeout(pollModel, POLL.model);
+}
+
+let term, fit, ws;
+const termTheme = () => ({ background: css("--term-bg"), foreground: css("--term-fg"), cursor: css("--accent"), selectionBackground: "#3a4a5a" });
+function termEnded(opened, failed) {
+  const secs = opened ? (Date.now() - opened) / 1000 : 0;
+  if (!failed) pill($("term-pill"), "warn", "Disconnected", "off");
+  $("term-end").textContent = opened ? `Session ended${failed ? " with an error" : ""} after ${fmtDur(secs)}.` : "Could not open a session.";
+  $("term-end").hidden = false; document.querySelector("#term .hint").hidden = true; $("reconnect").hidden = false;
+}
+function connectTerm() {
+  $("reconnect").hidden = $("term-end").hidden = true; document.querySelector("#term .hint").hidden = false;
+  pill($("term-pill"), "", "Connecting", "spin");
+  let opened = 0, failed = false;
+  ws = new WebSocket(LOCAL ? `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/api/term` : API.replace(/^http/, "ws") + "/api/term");
+  ws.binaryType = "arraybuffer";
+  ws.onopen = () => { opened = Date.now(); pill($("term-pill"), "ok", "Live", "live"); sendSize(); term.focus(); };
+  ws.onmessage = ev => {
+    if (typeof ev.data !== "string") { term.write(new Uint8Array(ev.data)); return; }
+    let m; try { m = JSON.parse(ev.data); } catch { return; }
+    if (m.type === "error") { term.write(`\r\n\x1b[31m${m.error}\x1b[0m\r\n`); failed = true; pill($("term-pill"), "crit", "Error", "down"); }
+  };
+  ws.onclose = () => {
+    term.write("\r\n\x1b[2m[session closed]\x1b[0m\r\n");
+    termEnded(opened, failed);
+  };
+}
+function sendSize() { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: "resize", cols: term.cols, rows: term.rows })); }
+
+async function startTerm() {
+  try { await document.fonts.load("13px 'JetBrains Mono'"); } catch {}
+  term = new Terminal({
+    fontFamily: "'JetBrains Mono', ui-monospace, Menlo, monospace", fontSize: innerWidth < 800 ? 12 : 13,
+    cursorBlink: true, scrollback: 5000, allowProposedApi: false, theme: termTheme(),
+  });
+  fit = new FitAddon.FitAddon(); term.loadAddon(fit); term.open($("xt")); fit.fit();
+  const enc = new TextEncoder();
+  term.onData(d => { if (ws && ws.readyState === 1) ws.send(enc.encode(d)); });
+  term.onResize(sendSize);
+  new ResizeObserver(() => { try { fit.fit(); } catch {} }).observe($("xt"));
+  $("reconnect").onclick = () => { term.reset(); connectTerm(); };
+  connectTerm();
+}
+
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (term) term.options.theme = termTheme(); });
+setInterval(tickLive, 1000);
+$("m-log").addEventListener("scroll", () => { const lg = $("m-log"); if (lg.scrollTop + lg.clientHeight < lg.scrollHeight - 4) { tailFollowing = false; tickLive(); } });
+pill($("gpu-pill"), "", "Loading", "spin"); pill($("mdl-pill"), "", "Loading", "spin");
+pollGpu(); pollModel();
+if (window.A30History) A30History.mount($("history"), { api: API });
+// On the public link the terminal needs a sign-in; the tailnet link offers it to everyone.
+async function terminalAllowed() {
+  try {
+    const s = await getJSON("/api/session");
+    if (s.terminal) return true;
+    pill($("term-pill"), "", s.sign_in ? "Sign in" : "Tailnet only", "off");
+    const x = $("xt"); x.style.color = "var(--term-fg)"; x.style.padding = "12px";
+    x.textContent = s.sign_in ? "The terminal needs a sign-in on this public link. " : "The terminal is not offered on this public link. Open the console from a tailnet device to use it.";
+    if (s.sign_in) { const a = document.createElement("a"); a.href = "/login"; a.textContent = "Sign in"; a.style.color = "var(--accent)"; x.append(a); }
+    document.querySelector("#term .hint").hidden = true; $("reconnect").hidden = true;
+    return false;
+  } catch (e) { return true; }  // an older server has no /api/session and no public link
+}
+if (window.Terminal && window.FitAddon) terminalAllowed().then(ok => { if (ok) startTerm(); });
+else { pill($("term-pill"), "crit", "Error", "down"); $("xt").textContent = "xterm.js did not load from the CDN. Check the network and reload."; $("xt").style.color = "var(--term-fg)"; }
+</script>
+</body>
+</html>
