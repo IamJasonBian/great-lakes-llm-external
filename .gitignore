@@ -13,3 +13,5 @@ logs/
 .swiftpm/
 xcuserdata/
 DerivedData/
+# taildrop app list (example in ios-dist/taildrop/apps.conf.example)
+ios-dist/taildrop/apps.conf

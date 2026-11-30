@@ -40,6 +40,7 @@ and opening a terminal on the node.
 | `gpu-node/` | llama-server launcher, model fetch, heartbeat, heat-trip auto-resume, log archive, network benchmark, systemd units, `install.sh` |
 | `console/` | GPU node console: aiohttp server plus a single-page UI (live GPU readings, history charts, model panel, xterm terminal) |
 | `ios/` | SwiftUI client for the console (`A30Kit` package + app sources) |
+| `ios-dist/` | Over-the-air iOS installs over Tailscale: `taildrop.sh` build/publish script, Go install store (`taildrop/server`), Go ASC device registrar (`taildrop/ascreg`) |
 | `browser-mcp/` | MCP server driving a persistent browser profile, with search-only / cart guards |
 | `config/` | Example env files. Every host-specific value (addresses, keys, names) lives in these, not in code |
 | `docs/` | Runbooks: `studio-ops.md`, `gpu-node.md` |
@@ -101,4 +102,5 @@ Secrets (API keys, Claude token, console password) live in files with mode 600 o
 python3 -m unittest discover -s tests       # dispatcher + Claude wrapper, no GPU or model needed
 python3 gpu-node/test_model_resume.py       # heat-trip resume rules
 (cd ios/A30Kit && swift test)               # iOS models, status rules, history maths
+(cd ios-dist/taildrop/server && go test ./...)   # OTA install store
 ```

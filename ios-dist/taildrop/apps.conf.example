@@ -1,0 +1,5 @@
+# Apps register-watch.sh rebuilds when a new phone registers on the install page.
+# One per line: <project-dir> <scheme> <bundle-id> [xcodebuild args...]  ($HOME is expanded)
+# Copy to apps.conf (not in git) and list your apps, e.g.:
+# $HOME/src/great-lakes-llm-external/ios A30Console com.example.a30console
+# $HOME/src/my-app MyApp com.example.myapp -scmProvider system
